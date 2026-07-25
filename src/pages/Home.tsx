@@ -1,12 +1,13 @@
 import { useState, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router';
-import { Camera, Upload, Search, X, Loader2, ImageIcon, ScanBarcode } from 'lucide-react';
+import { Camera, Upload, Search, X, Loader2, ImageIcon, ScanBarcode, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { searchEbayPrices, lookupBarcode } from '@/lib/ebay';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import SplashScreen from '@/components/SplashScreen';
 import BarcodeScanner from '@/components/BarcodeScanner';
+import BatchScanner from '@/components/BatchScanner';
 import type { ScanRecord } from '@/types';
 
 export default function Home() {
@@ -20,6 +21,7 @@ export default function Home() {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [showSplash, setShowSplash] = useState(true);
   const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
+  const [showBatchScanner, setShowBatchScanner] = useState(false);
   const [barcodeLoading, setBarcodeLoading] = useState(false);
   const [, setHistory] = useLocalStorage<ScanRecord[]>('flip-history', []);
 
@@ -119,6 +121,9 @@ export default function Home() {
           onClose={() => setShowBarcodeScanner(false)}
         />
       )}
+      {showBatchScanner && (
+        <BatchScanner onClose={() => setShowBatchScanner(false)} />
+      )}
       <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-white">
         {/* Header */}
         <div className="pt-8 pb-4 px-4 text-center">
@@ -179,7 +184,7 @@ export default function Home() {
 
           {/* Action Buttons */}
           {!showCamera && (
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               <Button
                 onClick={startCamera}
                 variant="outline"
@@ -203,6 +208,14 @@ export default function Home() {
               >
                 <ScanBarcode className="w-5 h-5 mr-2" />
                 Barcode
+              </Button>
+              <Button
+                onClick={() => setShowBatchScanner(true)}
+                variant="outline"
+                className="h-14 rounded-xl border-slate-600 bg-slate-800/50 hover:bg-slate-700 text-white"
+              >
+                <Layers className="w-5 h-5 mr-2" />
+                Batch Scan
               </Button>
               <input
                 ref={fileInputRef}
