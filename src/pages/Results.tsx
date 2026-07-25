@@ -1,13 +1,18 @@
+import { useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { ArrowLeft, TrendingUp, TrendingDown, DollarSign, Package, Calendar } from 'lucide-react';
+import { ArrowLeft, TrendingUp, TrendingDown, DollarSign, Package, Calendar, Calculator, Percent } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { useLocalStorage } from '@/hooks/useLocalStorage';
 import type { ScanRecord } from '@/types';
 
 export default function Results() {
   const navigate = useNavigate();
   const location = useLocation();
   const record = location.state?.record as ScanRecord | undefined;
+  const [, setHistory] = useLocalStorage<ScanRecord[]>('flip-history', []);
+  const [buyPriceInput, setBuyPriceInput] = useState('');
 
   if (!record) {
     return (
@@ -25,6 +30,39 @@ export default function Results() {
 
   const { results, query, photoUrl } = record;
   const { averagePrice, medianPrice, minPrice, maxPrice, count, listings, estimatedFlipRange } = results;
+
+  const buyPrice = record.buyPrice ?? (buyPriceInput ? parseFloat(buyPriceInput) : null);
+
+  const profit = buyPrice !== null && !isNaN(buyPrice)
+    ? Math.round(averagePrice - buyPrice)
+    : null;
+
+  const margin = profit !== null && averagePrice > 0
+    ? Math.round((profit / averagePrice) * 100)
+    : null;
+
+  const marginColor = margin === null
+    ? ''
+    : margin >= 50
+    ? 'text-emerald-400'
+    : margin >= 20
+    ? 'text-cyan-400'
+    : margin > 0
+    ? 'text-amber-400'
+    : 'text-rose-400';
+
+  const saveBuyPrice = useCallback(() => {
+    const val = parseFloat(buyPriceInput);
+    if (!isNaN(val) && val >= 0) {
+      const updated: ScanRecord = { ...record, buyPrice: val };
+      // Update in history
+      setHistory(prev =>
+        prev.map(h => (h.id === record.id ? updated : h))
+      );
+      // Also update the location state so a refresh keeps it
+      navigate('/results', { state: { record: updated }, replace: true });
+    }
+  }, [buyPriceInput, record, setHistory, navigate]);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-white">
@@ -95,6 +133,77 @@ export default function Results() {
           <p className="text-xs text-white/70 mt-2">
             Based on {count} recent eBay sold listings
           </p>
+        </div>
+
+        {/* Profit Calculator */}
+        <div className="bg-slate-800/60 rounded-2xl p-5 border border-slate-700">
+          <div className="flex items-center gap-2 mb-4">
+            <Calculator className="w-5 h-5 text-emerald-400" />
+            <h2 className="text-lg font-semibold">Profit Calculator</h2>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <label className="text-sm text-slate-400 mb-1.5 block">
+                What are you paying? (buy price)
+              </label>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={buyPriceInput}
+                    onChange={(e) => setBuyPriceInput(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && saveBuyPrice()}
+                    placeholder="0.00"
+                    className="pl-9 h-12 rounded-xl bg-slate-900/50 border-slate-600 text-white placeholder:text-slate-600"
+                  />
+                </div>
+                <Button
+                  onClick={saveBuyPrice}
+                  disabled={!buyPriceInput || isNaN(parseFloat(buyPriceInput))}
+                  className="h-12 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white px-5"
+                >
+                  Save
+                </Button>
+              </div>
+            </div>
+
+            {profit !== null && (
+              <div className="grid grid-cols-2 gap-3 mt-3">
+                <div className="bg-slate-900/50 rounded-xl p-4 text-center border border-slate-700">
+                  <p className="text-xs text-slate-400 mb-1">Est. Profit</p>
+                  <p className={`text-2xl font-bold ${profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    {profit >= 0 ? '+' : ''}${profit}
+                  </p>
+                </div>
+                <div className="bg-slate-900/50 rounded-xl p-4 text-center border border-slate-700">
+                  <p className="text-xs text-slate-400 mb-1 flex items-center justify-center gap-1">
+                    <Percent className="w-3 h-3" /> Margin
+                  </p>
+                  <p className={`text-2xl font-bold ${marginColor}`}>
+                    {margin}%
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {margin !== null && (
+              <div className={`mt-2 text-center text-sm font-medium rounded-lg py-2 ${
+                margin >= 50 ? 'bg-emerald-500/10 text-emerald-400' :
+                margin >= 20 ? 'bg-cyan-500/10 text-cyan-400' :
+                margin > 0 ? 'bg-amber-500/10 text-amber-400' :
+                'bg-rose-500/10 text-rose-400'
+              }`}>
+                {margin >= 50 ? '🔥 Excellent flip — grab it!' :
+                 margin >= 20 ? '✅ Good flip potential' :
+                 margin > 0 ? '⚠️ Thin margin — be careful' :
+                 '❌ You\'ll lose money'}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Individual Listings */}

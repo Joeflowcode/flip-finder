@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import { ArrowLeft, Trash2, Clock, DollarSign } from 'lucide-react';
+import { ArrowLeft, Trash2, Clock, DollarSign, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import type { ScanRecord } from '@/types';
@@ -16,6 +16,13 @@ export default function History() {
 
   const deleteItem = (id: string) => {
     setHistory(prev => prev.filter(h => h.id !== id));
+  };
+
+  const getProfitInfo = (record: ScanRecord) => {
+    if (record.buyPrice == null) return null;
+    const profit = Math.round(record.results.averagePrice - record.buyPrice);
+    const margin = Math.round((profit / record.results.averagePrice) * 100);
+    return { profit, margin };
   };
 
   return (
@@ -63,43 +70,56 @@ export default function History() {
           </div>
         ) : (
           <div className="space-y-3">
-            {history.map((record) => (
-              <button
-                key={record.id}
-                onClick={() => navigate('/results', { state: { record } })}
-                className="w-full bg-slate-800/50 rounded-2xl p-4 border border-slate-700 flex items-center gap-4 text-left hover:bg-slate-800 transition-colors"
-              >
-                {record.photoUrl ? (
-                  <img
-                    src={record.photoUrl}
-                    alt={record.query}
-                    className="w-16 h-16 rounded-xl object-cover flex-shrink-0"
-                  />
-                ) : (
-                  <div className="w-16 h-16 rounded-xl bg-slate-700 flex items-center justify-center flex-shrink-0">
-                    <DollarSign className="w-6 h-6 text-slate-500" />
-                  </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium truncate">{record.query}</p>
-                  <p className="text-sm text-slate-400">
-                    Avg: ${record.results.averagePrice} · {record.results.count} listings
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {new Date(record.timestamp).toLocaleDateString()}
-                  </p>
-                </div>
+            {history.map((record) => {
+              const profitInfo = getProfitInfo(record);
+              return (
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    deleteItem(record.id);
-                  }}
-                  className="p-2 text-slate-500 hover:text-rose-400 transition-colors"
+                  key={record.id}
+                  onClick={() => navigate('/results', { state: { record } })}
+                  className="w-full bg-slate-800/50 rounded-2xl p-4 border border-slate-700 flex items-center gap-4 text-left hover:bg-slate-800 transition-colors"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  {record.photoUrl ? (
+                    <img
+                      src={record.photoUrl}
+                      alt={record.query}
+                      className="w-16 h-16 rounded-xl object-cover flex-shrink-0"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-xl bg-slate-700 flex items-center justify-center flex-shrink-0">
+                      <DollarSign className="w-6 h-6 text-slate-500" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium truncate">{record.query}</p>
+                    <p className="text-sm text-slate-400">
+                      Avg: ${record.results.averagePrice} · {record.results.count} listings
+                    </p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <p className="text-xs text-slate-500">
+                        {new Date(record.timestamp).toLocaleDateString()}
+                      </p>
+                      {profitInfo && (
+                        <span className={`text-xs font-semibold flex items-center gap-0.5 ${
+                          profitInfo.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                        }`}>
+                          <TrendingUp className="w-3 h-3" />
+                          {profitInfo.profit >= 0 ? '+' : ''}${profitInfo.profit} ({profitInfo.margin}%)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteItem(record.id);
+                    }}
+                    className="p-2 text-slate-500 hover:text-rose-400 transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </button>
-              </button>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

@@ -26,5 +26,6 @@ export interface ScanRecord {
   query: string;
   photoUrl?: string;
   timestamp: number;
+  buyPrice?: number;
   results: PriceAnalysis;
 }

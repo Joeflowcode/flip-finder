@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { searchEbayPrices } from '@/lib/ebay';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
+import SplashScreen from '@/components/SplashScreen';
 import type { ScanRecord } from '@/types';
 
 export default function Home() {
@@ -16,7 +17,10 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [showCamera, setShowCamera] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
+  const [showSplash, setShowSplash] = useState(true);
   const [, setHistory] = useLocalStorage<ScanRecord[]>('flip-history', []);
+
+  const handleSplashDone = useCallback(() => setShowSplash(false), []);
 
   const startCamera = useCallback(async () => {
     try {
@@ -89,135 +93,138 @@ export default function Home() {
   }, [query, photoUrl, navigate, setHistory]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-white">
-      {/* Header */}
-      <div className="pt-8 pb-4 px-4 text-center">
-        <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
-          Flip Finder
-        </h1>
-        <p className="text-slate-400 mt-1 text-sm">Snap it. Price it. Flip it.</p>
-      </div>
+    <>
+      {showSplash && <SplashScreen onDone={handleSplashDone} />}
+      <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-white">
+        {/* Header */}
+        <div className="pt-8 pb-4 px-4 text-center">
+          <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
+            Flip Finder
+          </h1>
+          <p className="text-slate-400 mt-1 text-sm">Snap it. Price it. Flip it.</p>
+        </div>
 
-      <div className="max-w-md mx-auto px-4 pb-8 space-y-4">
-        {/* Camera / Photo Area */}
-        <div className="relative">
-          {showCamera ? (
-            <div className="relative rounded-2xl overflow-hidden bg-black aspect-[3/4]">
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-4">
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  onClick={stopCamera}
-                  className="rounded-full bg-white/20 backdrop-blur-sm"
-                >
-                  <X className="w-5 h-5" />
-                </Button>
-                <Button
-                  onClick={takePhoto}
-                  size="icon"
-                  className="rounded-full w-16 h-16 bg-white text-black hover:bg-gray-200"
-                >
-                  <div className="w-12 h-12 rounded-full border-2 border-black" />
-                </Button>
+        <div className="max-w-md mx-auto px-4 pb-8 space-y-4">
+          {/* Camera / Photo Area */}
+          <div className="relative">
+            {showCamera ? (
+              <div className="relative rounded-2xl overflow-hidden bg-black aspect-[3/4]">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-4">
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    onClick={stopCamera}
+                    className="rounded-full bg-white/20 backdrop-blur-sm"
+                  >
+                    <X className="w-5 h-5" />
+                  </Button>
+                  <Button
+                    onClick={takePhoto}
+                    size="icon"
+                    className="rounded-full w-16 h-16 bg-white text-black hover:bg-gray-200"
+                  >
+                    <div className="w-12 h-12 rounded-full border-2 border-black" />
+                  </Button>
+                </div>
               </div>
-            </div>
-          ) : photoUrl ? (
-            <div className="relative rounded-2xl overflow-hidden bg-black aspect-[3/4]">
-              <img src={photoUrl} alt="Captured" className="w-full h-full object-cover" />
-              <button
-                onClick={clearPhoto}
-                className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70"
+            ) : photoUrl ? (
+              <div className="relative rounded-2xl overflow-hidden bg-black aspect-[3/4]">
+                <img src={photoUrl} alt="Captured" className="w-full h-full object-cover" />
+                <button
+                  onClick={clearPhoto}
+                  className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-2xl border-2 border-dashed border-slate-600 bg-slate-800/50 aspect-[3/4] flex flex-col items-center justify-center gap-4">
+                <div className="w-20 h-20 rounded-full bg-slate-700 flex items-center justify-center">
+                  <ImageIcon className="w-10 h-10 text-slate-400" />
+                </div>
+                <p className="text-slate-400 text-sm">Take a photo or upload one</p>
+              </div>
+            )}
+          </div>
+
+          {/* Action Buttons */}
+          {!showCamera && (
+            <div className="grid grid-cols-2 gap-3">
+              <Button
+                onClick={startCamera}
+                variant="outline"
+                className="h-14 rounded-xl border-slate-600 bg-slate-800/50 hover:bg-slate-700 text-white"
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          ) : (
-            <div className="rounded-2xl border-2 border-dashed border-slate-600 bg-slate-800/50 aspect-[3/4] flex flex-col items-center justify-center gap-4">
-              <div className="w-20 h-20 rounded-full bg-slate-700 flex items-center justify-center">
-                <ImageIcon className="w-10 h-10 text-slate-400" />
-              </div>
-              <p className="text-slate-400 text-sm">Take a photo or upload one</p>
+                <Camera className="w-5 h-5 mr-2" />
+                Camera
+              </Button>
+              <Button
+                onClick={() => fileInputRef.current?.click()}
+                variant="outline"
+                className="h-14 rounded-xl border-slate-600 bg-slate-800/50 hover:bg-slate-700 text-white"
+              >
+                <Upload className="w-5 h-5 mr-2" />
+                Upload
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
             </div>
           )}
-        </div>
 
-        {/* Action Buttons */}
-        {!showCamera && (
-          <div className="grid grid-cols-2 gap-3">
-            <Button
-              onClick={startCamera}
-              variant="outline"
-              className="h-14 rounded-xl border-slate-600 bg-slate-800/50 hover:bg-slate-700 text-white"
-            >
-              <Camera className="w-5 h-5 mr-2" />
-              Camera
-            </Button>
-            <Button
-              onClick={() => fileInputRef.current?.click()}
-              variant="outline"
-              className="h-14 rounded-xl border-slate-600 bg-slate-800/50 hover:bg-slate-700 text-white"
-            >
-              <Upload className="w-5 h-5 mr-2" />
-              Upload
-            </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-          </div>
-        )}
+          {/* Search Input */}
+          <div className="space-y-3">
+            <div className="relative">
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                placeholder="What did you find? (e.g. vintage Polaroid)"
+                className="h-14 rounded-xl bg-slate-800/50 border-slate-600 text-white placeholder:text-slate-500 pr-12 text-base"
+              />
+              {query && (
+                <button
+                  onClick={() => setQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
 
-        {/* Search Input */}
-        <div className="space-y-3">
-          <div className="relative">
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-              placeholder="What did you find? (e.g. vintage Polaroid)"
-              className="h-14 rounded-xl bg-slate-800/50 border-slate-600 text-white placeholder:text-slate-500 pr-12 text-base"
-            />
-            {query && (
-              <button
-                onClick={() => setQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
+            <Button
+              onClick={handleSearch}
+              disabled={!query.trim() || loading}
+              className="w-full h-14 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white font-semibold text-lg"
+            >
+              {loading ? (
+                <Loader2 className="w-5 h-5 animate-spin mr-2" />
+              ) : (
+                <Search className="w-5 h-5 mr-2" />
+              )}
+              {loading ? 'Searching...' : 'Check eBay Prices'}
+            </Button>
           </div>
 
-          <Button
-            onClick={handleSearch}
-            disabled={!query.trim() || loading}
-            className="w-full h-14 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white font-semibold text-lg"
+          {/* History Link */}
+          <button
+            onClick={() => navigate('/history')}
+            className="w-full text-center text-slate-400 hover:text-white text-sm py-2 transition-colors"
           >
-            {loading ? (
-              <Loader2 className="w-5 h-5 animate-spin mr-2" />
-            ) : (
-              <Search className="w-5 h-5 mr-2" />
-            )}
-            {loading ? 'Searching...' : 'Check eBay Prices'}
-          </Button>
+            View Scan History →
+          </button>
         </div>
-
-        {/* History Link */}
-        <button
-          onClick={() => navigate('/history')}
-          className="w-full text-center text-slate-400 hover:text-white text-sm py-2 transition-colors"
-        >
-          View Scan History →
-        </button>
       </div>
-    </div>
+    </>
   );
 }
