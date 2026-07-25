@@ -92,3 +92,44 @@ export async function searchEbayPrices(query: string): Promise<PriceAnalysis> {
   // Return demo data
   return getDemoData(query);
 }
+
+// Demo UPC → product name mappings for barcode scanning
+const DEMO_UPC_MAP: Record<string, string> = {
+  '012345678905': 'vintage Polaroid camera',
+  '123456789012': 'leather bomber jacket',
+  '234567890123': 'ceramic vase',
+  '345678901234': 'wristwatch',
+  '456789012345': 'vintage typewriter',
+  '567890123456': 'table lamp',
+  '678901234567': 'vinyl record',
+  '789012345678': 'designer purse',
+  '890123456789': 'running shoes',
+  '901234567890': 'hardcover book',
+  '098765432109': 'action figure toy',
+  '987654321098': 'gold jewelry',
+  '876543210987': 'oil painting',
+  '765432109876': 'mantel clock',
+};
+
+export async function lookupBarcode(barcode: string): Promise<string | null> {
+  // Try demo map first (for testing without real barcodes)
+  if (DEMO_UPC_MAP[barcode]) {
+    return DEMO_UPC_MAP[barcode];
+  }
+
+  // Try upcitemdb free API
+  try {
+    const response = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${barcode}`, {
+      headers: { 'Accept': 'application/json' },
+    });
+    if (response.ok) {
+      const data = await response.json();
+      const title = data.items?.[0]?.title;
+      if (title) return title;
+    }
+  } catch {
+    // API might be rate-limited or unavailable
+  }
+
+  return null;
+}

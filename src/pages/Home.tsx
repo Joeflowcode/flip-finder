@@ -1,11 +1,12 @@
 import { useState, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router';
-import { Camera, Upload, Search, X, Loader2, ImageIcon } from 'lucide-react';
+import { Camera, Upload, Search, X, Loader2, ImageIcon, ScanBarcode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { searchEbayPrices } from '@/lib/ebay';
+import { searchEbayPrices, lookupBarcode } from '@/lib/ebay';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import SplashScreen from '@/components/SplashScreen';
+import BarcodeScanner from '@/components/BarcodeScanner';
 import type { ScanRecord } from '@/types';
 
 export default function Home() {
@@ -18,14 +19,16 @@ export default function Home() {
   const [showCamera, setShowCamera] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [showSplash, setShowSplash] = useState(true);
+  const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
+  const [barcodeLoading, setBarcodeLoading] = useState(false);
   const [, setHistory] = useLocalStorage<ScanRecord[]>('flip-history', []);
 
   const handleSplashDone = useCallback(() => setShowSplash(false), []);
 
   const startCamera = useCallback(async () => {
     try {
-      const mediaStream = await navigator.mediaDevices.getUserMedia({ 
-        video: { facingMode: 'environment' } 
+      const mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
       });
       setStream(mediaStream);
       setShowCamera(true);
@@ -92,16 +95,37 @@ export default function Home() {
     }
   }, [query, photoUrl, navigate, setHistory]);
 
+  const handleBarcodeScan = useCallback(async (barcode: string) => {
+    setShowBarcodeScanner(false);
+    setBarcodeLoading(true);
+    try {
+      const productName = await lookupBarcode(barcode);
+      if (productName) {
+        setQuery(productName);
+      } else {
+        setQuery(barcode);
+      }
+    } finally {
+      setBarcodeLoading(false);
+    }
+  }, []);
+
   return (
     <>
       {showSplash && <SplashScreen onDone={handleSplashDone} />}
+      {showBarcodeScanner && (
+        <BarcodeScanner
+          onScan={handleBarcodeScan}
+          onClose={() => setShowBarcodeScanner(false)}
+        />
+      )}
       <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-white">
         {/* Header */}
         <div className="pt-8 pb-4 px-4 text-center">
           <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
             Flip Finder
           </h1>
-          <p className="text-slate-400 mt-1 text-sm">Snap it. Price it. Flip it.</p>
+          <p className="text-slate-400 mt-1 text-sm">Snap it. Scan it. Price it. Flip it.</p>
         </div>
 
         <div className="max-w-md mx-auto px-4 pb-8 space-y-4">
@@ -155,7 +179,7 @@ export default function Home() {
 
           {/* Action Buttons */}
           {!showCamera && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <Button
                 onClick={startCamera}
                 variant="outline"
@@ -171,6 +195,14 @@ export default function Home() {
               >
                 <Upload className="w-5 h-5 mr-2" />
                 Upload
+              </Button>
+              <Button
+                onClick={() => setShowBarcodeScanner(true)}
+                variant="outline"
+                className="h-14 rounded-xl border-slate-600 bg-slate-800/50 hover:bg-slate-700 text-white"
+              >
+                <ScanBarcode className="w-5 h-5 mr-2" />
+                Barcode
               </Button>
               <input
                 ref={fileInputRef}
@@ -191,8 +223,12 @@ export default function Home() {
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                 placeholder="What did you find? (e.g. vintage Polaroid)"
                 className="h-14 rounded-xl bg-slate-800/50 border-slate-600 text-white placeholder:text-slate-500 pr-12 text-base"
+                disabled={barcodeLoading}
               />
-              {query && (
+              {barcodeLoading && (
+                <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400 animate-spin" />
+              )}
+              {query && !barcodeLoading && (
                 <button
                   onClick={() => setQuery('')}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
@@ -204,7 +240,7 @@ export default function Home() {
 
             <Button
               onClick={handleSearch}
-              disabled={!query.trim() || loading}
+              disabled={!query.trim() || loading || barcodeLoading}
               className="w-full h-14 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white font-semibold text-lg"
             >
               {loading ? (
