@@ -1,18 +1,24 @@
 import { useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { ArrowLeft, TrendingUp, TrendingDown, DollarSign, Package, Calendar, Calculator, Percent } from 'lucide-react';
+import {
+  ArrowLeft, TrendingUp, TrendingDown, DollarSign, Package, Calendar,
+  Calculator, Percent, BellPlus, BellRing
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
-import type { ScanRecord } from '@/types';
+import type { ScanRecord, WatchedItem } from '@/types';
 
 export default function Results() {
   const navigate = useNavigate();
   const location = useLocation();
   const record = location.state?.record as ScanRecord | undefined;
   const [, setHistory] = useLocalStorage<ScanRecord[]>('flip-history', []);
+  const [watched, setWatched] = useLocalStorage<WatchedItem[]>('flip-watched', []);
   const [buyPriceInput, setBuyPriceInput] = useState('');
+
+  const isWatched = record ? watched.some(w => w.query === record.query) : false;
 
   if (!record) {
     return (
@@ -43,44 +49,60 @@ export default function Results() {
 
   const marginColor = margin === null
     ? ''
-    : margin >= 50
-    ? 'text-emerald-400'
-    : margin >= 20
-    ? 'text-cyan-400'
-    : margin > 0
-    ? 'text-amber-400'
+    : margin >= 50 ? 'text-emerald-400'
+    : margin >= 20 ? 'text-cyan-400'
+    : margin > 0 ? 'text-amber-400'
     : 'text-rose-400';
 
   const saveBuyPrice = useCallback(() => {
     const val = parseFloat(buyPriceInput);
     if (!isNaN(val) && val >= 0) {
       const updated: ScanRecord = { ...record, buyPrice: val };
-      // Update in history
-      setHistory(prev =>
-        prev.map(h => (h.id === record.id ? updated : h))
-      );
-      // Also update the location state so a refresh keeps it
+      setHistory(prev => prev.map(h => (h.id === record.id ? updated : h)));
       navigate('/results', { state: { record: updated }, replace: true });
     }
   }, [buyPriceInput, record, setHistory, navigate]);
+
+  const watchItem = useCallback(() => {
+    if (isWatched) return;
+    const item: WatchedItem = {
+      id: crypto.randomUUID(),
+      query,
+      photoUrl,
+      addedAt: Date.now(),
+      lastCheckAt: Date.now(),
+      lastAveragePrice: averagePrice,
+      priceHistory: [{ price: averagePrice, timestamp: Date.now() }],
+    };
+    setWatched(prev => [item, ...prev]);
+  }, [isWatched, query, photoUrl, averagePrice, setWatched]);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-white">
       {/* Header */}
       <div className="sticky top-0 z-10 bg-slate-900/80 backdrop-blur-md border-b border-slate-700">
         <div className="max-w-md mx-auto px-4 py-3 flex items-center gap-3">
-          <Button
-            onClick={() => navigate('/')}
-            variant="ghost"
-            size="icon"
-            className="text-white hover:bg-slate-800"
-          >
+          <Button onClick={() => navigate('/')} variant="ghost" size="icon" className="text-white hover:bg-slate-800">
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div className="flex-1 min-w-0">
             <h1 className="text-lg font-semibold truncate">{query}</h1>
             <p className="text-xs text-slate-400">{count} sold listings found</p>
           </div>
+          <Button
+            onClick={watchItem}
+            disabled={isWatched}
+            variant="ghost"
+            size="sm"
+            className={`rounded-xl text-xs px-3 ${
+              isWatched
+                ? 'text-amber-400 bg-amber-500/10'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+            }`}
+          >
+            {isWatched ? <BellRing className="w-4 h-4 mr-1" /> : <BellPlus className="w-4 h-4 mr-1" />}
+            {isWatched ? 'Watching' : 'Watch'}
+          </Button>
         </div>
       </div>
 

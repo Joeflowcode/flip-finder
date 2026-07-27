@@ -2,7 +2,7 @@ import { useState, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import {
   Camera, Upload, Search, X, Loader2, ScanBarcode,
-  Layers, Zap, Keyboard, History
+  Layers, Zap, Keyboard, History, ShoppingBag, Bell
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -200,7 +200,6 @@ export default function Home() {
           {/* Manual Search Section (collapsible) */}
           {showManual && (
             <div className="space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
-              {/* Photo Preview */}
               {photoUrl ? (
                 <div className="relative rounded-2xl overflow-hidden aspect-video">
                   <img src={photoUrl} alt="Captured" className="w-full h-full object-cover" />
@@ -213,26 +212,12 @@ export default function Home() {
                 </div>
               ) : showCamera ? (
                 <div className="relative rounded-2xl overflow-hidden bg-black aspect-video">
-                  <video
-                    ref={videoRef}
-                    autoPlay
-                    playsInline
-                    className="w-full h-full object-cover"
-                  />
+                  <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
                   <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-3">
-                    <Button
-                      variant="secondary"
-                      size="icon"
-                      onClick={stopCamera}
-                      className="rounded-full bg-white/20 backdrop-blur-sm w-9 h-9"
-                    >
+                    <Button variant="secondary" size="icon" onClick={stopCamera} className="rounded-full bg-white/20 backdrop-blur-sm w-9 h-9">
                       <X className="w-4 h-4" />
                     </Button>
-                    <Button
-                      onClick={takePhoto}
-                      size="icon"
-                      className="rounded-full w-12 h-12 bg-white text-black hover:bg-gray-200"
-                    >
+                    <Button onClick={takePhoto} size="icon" className="rounded-full w-12 h-12 bg-white text-black hover:bg-gray-200">
                       <div className="w-8 h-8 rounded-full border-2 border-black" />
                     </Button>
                   </div>
@@ -247,7 +232,6 @@ export default function Home() {
                 </button>
               )}
 
-              {/* Search Input */}
               <div className="relative">
                 <Input
                   value={query}
@@ -261,10 +245,7 @@ export default function Home() {
                   <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400 animate-spin" />
                 )}
                 {query && !barcodeLoading && (
-                  <button
-                    onClick={() => setQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
-                  >
+                  <button onClick={() => setQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white">
                     <X className="w-4 h-4" />
                   </button>
                 )}
@@ -275,32 +256,29 @@ export default function Home() {
                 disabled={!query.trim() || loading || barcodeLoading}
                 className="w-full h-12 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white font-semibold"
               >
-                {loading ? (
-                  <Loader2 className="w-5 h-5 animate-spin mr-2" />
-                ) : (
-                  <Search className="w-5 h-5 mr-2" />
-                )}
+                {loading ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : <Search className="w-5 h-5 mr-2" />}
                 {loading ? 'Searching...' : 'Check eBay Prices'}
               </Button>
             </div>
           )}
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleFileUpload}
-            className="hidden"
-          />
+          <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
 
-          {/* History Link */}
-          <button
-            onClick={() => navigate('/history')}
-            className="w-full flex items-center justify-center gap-2 text-slate-400 hover:text-white text-sm py-2 transition-colors"
-          >
-            <History className="w-4 h-4" />
-            View Scan History
-          </button>
+          {/* Quick Links */}
+          <div className="grid grid-cols-3 gap-2">
+            <button onClick={() => navigate('/history')} className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-800/30 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors text-sm">
+              <History className="w-4 h-4" />
+              History
+            </button>
+            <button onClick={() => navigate('/haul')} className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-800/30 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors text-sm">
+              <ShoppingBag className="w-4 h-4" />
+              Haul
+            </button>
+            <button onClick={() => navigate('/alerts')} className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-800/30 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors text-sm">
+              <Bell className="w-4 h-4" />
+              Alerts
+            </button>
+          </div>
         </div>
       </div>
     </>

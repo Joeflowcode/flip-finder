@@ -29,3 +29,14 @@ export interface ScanRecord {
   buyPrice?: number;
   results: PriceAnalysis;
 }
+
+export interface WatchedItem {
+  id: string;
+  query: string;
+  photoUrl?: string;
+  addedAt: number;
+  lastCheckAt: number;
+  lastAveragePrice: number;
+  priceHistory: { price: number; timestamp: number }[];
+  targetPrice?: number;
+}
