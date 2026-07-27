@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { X, Zap, Loader2, Sparkles, Camera } from 'lucide-react';
+import { X, Zap, Loader2, Sparkles, Camera, Search, RotateCcw, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { instantScan } from '@/lib/vision';
+import { Input } from '@/components/ui/input';
+import { recognizeObject } from '@/lib/vision';
+import { searchEbayPrices } from '@/lib/ebay';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useNavigate } from 'react-router';
 import type { ScanRecord } from '@/types';
@@ -10,7 +12,9 @@ interface InstantCameraProps {
   onClose: () => void;
 }
 
-type Phase = 'camera' | 'capturing' | 'analyzing' | 'done';
+type Phase = 'camera' | 'capturing' | 'analyzing' | 'confirm' | 'searching' | 'done';
+
+const HAS_API_KEY = Boolean(import.meta.env.VITE_OPENAI_API_KEY);
 
 export default function InstantCamera({ onClose }: InstantCameraProps) {
   const navigate = useNavigate();
@@ -18,7 +22,8 @@ export default function InstantCamera({ onClose }: InstantCameraProps) {
   const streamRef = useRef<MediaStream | null>(null);
   const [phase, setPhase] = useState<Phase>('camera');
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
-  const [objectName, setObjectName] = useState<string | null>(null);
+  const [objectName, setObjectName] = useState('');
+  const [confirmedQuery, setConfirmedQuery] = useState('');
   const [, setHistory] = useLocalStorage<ScanRecord[]>('flip-history', []);
 
   // Start camera on mount
@@ -77,46 +82,10 @@ export default function InstantCamera({ onClose }: InstantCameraProps) {
     setPhase('analyzing');
 
     try {
-      const result = await instantScan(imageUrl);
-      setObjectName(result.objectName);
-
-      const record: ScanRecord = {
-        id: crypto.randomUUID(),
-        query: result.objectName,
-        photoUrl: result.photoUrl,
-        timestamp: Date.now(),
-        results: result.prices,
-      };
-
-      // Try to capture geolocation silently
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const located: ScanRecord = {
-              ...record,
-              location: {
-                lat: pos.coords.latitude,
-                lng: pos.coords.longitude,
-              },
-            };
-            setHistory((prev) => [located, ...prev].slice(0, 100));
-          },
-          () => {
-            // Silently fallback — save without location
-            setHistory((prev) => [record, ...prev].slice(0, 100));
-          },
-          { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
-        );
-      } else {
-        setHistory((prev) => [record, ...prev].slice(0, 100));
-      }
-
-      setPhase('done');
-
-      // Brief pause to show "done" state, then navigate
-      setTimeout(() => {
-        navigate('/results', { state: { record } });
-      }, 600);
+      const detected = await recognizeObject(imageUrl);
+      setObjectName(detected);
+      setConfirmedQuery(detected);
+      setPhase('confirm');
     } catch {
       setPhase('camera');
       setCapturedImage(null);
@@ -133,7 +102,78 @@ export default function InstantCamera({ onClose }: InstantCameraProps) {
         onClose();
       }
     }
-  }, [phase, navigate, setHistory, onClose]);
+  }, [phase, onClose]);
+
+  const confirmAndSearch = useCallback(async () => {
+    if (!capturedImage || !confirmedQuery.trim()) return;
+    setPhase('searching');
+
+    try {
+      const prices = await searchEbayPrices(confirmedQuery.trim());
+
+      const record: ScanRecord = {
+        id: crypto.randomUUID(),
+        query: confirmedQuery.trim(),
+        photoUrl: capturedImage,
+        timestamp: Date.now(),
+        results: prices,
+      };
+
+      // Try to capture geolocation silently
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const located: ScanRecord = {
+              ...record,
+              location: {
+                lat: pos.coords.latitude,
+                lng: pos.coords.longitude,
+              },
+            };
+            setHistory((prev) => [located, ...prev].slice(0, 100));
+            setPhase('done');
+            setTimeout(() => {
+              navigate('/results', { state: { record: located } });
+            }, 400);
+          },
+          () => {
+            setHistory((prev) => [record, ...prev].slice(0, 100));
+            setPhase('done');
+            setTimeout(() => {
+              navigate('/results', { state: { record } });
+            }, 400);
+          },
+          { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
+        );
+      } else {
+        setHistory((prev) => [record, ...prev].slice(0, 100));
+        setPhase('done');
+        setTimeout(() => {
+          navigate('/results', { state: { record } });
+        }, 400);
+      }
+    } catch {
+      setPhase('confirm');
+    }
+  }, [capturedImage, confirmedQuery, navigate, setHistory]);
+
+  const retake = useCallback(async () => {
+    setCapturedImage(null);
+    setObjectName('');
+    setConfirmedQuery('');
+    setPhase('camera');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+    } catch {
+      onClose();
+    }
+  }, [onClose]);
 
   return (
     <div className="fixed inset-0 z-50 bg-black flex flex-col">
@@ -144,9 +184,9 @@ export default function InstantCamera({ onClose }: InstantCameraProps) {
           <span className="font-semibold text-white">Quick Scan</span>
         </div>
         <Button
-          onClick={() => { 
+          onClick={() => {
             if (streamRef.current) streamRef.current.getTracks().forEach(t => t.stop());
-            onClose(); 
+            onClose();
           }}
           variant="ghost"
           size="icon"
@@ -156,8 +196,9 @@ export default function InstantCamera({ onClose }: InstantCameraProps) {
         </Button>
       </div>
 
-      {/* Camera / Analyzing View */}
+      {/* Main View */}
       <div className="flex-1 relative">
+        {/* CAMERA PHASE */}
         {phase === 'camera' && (
           <>
             <video
@@ -167,7 +208,6 @@ export default function InstantCamera({ onClose }: InstantCameraProps) {
               muted
               className="w-full h-full object-cover"
             />
-            {/* Tap to capture overlay */}
             <button
               onClick={capture}
               className="absolute inset-0 flex items-center justify-center bg-transparent"
@@ -178,17 +218,16 @@ export default function InstantCamera({ onClose }: InstantCameraProps) {
                 </div>
                 <span className="text-white/80 text-sm font-medium">Tap anywhere to capture</span>
               </div>
-              {/* Center focus bracket */}
               <div className="w-56 h-56 border-2 border-white/30 rounded-xl pointer-events-none" />
             </button>
           </>
         )}
 
+        {/* CAPTURING / ANALYZING PHASE */}
         {(phase === 'capturing' || phase === 'analyzing') && capturedImage && (
           <div className="w-full h-full relative">
             <img src={capturedImage} alt="Captured" className="w-full h-full object-cover" />
             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center">
-              {/* Analyzing animation */}
               <div className="relative w-24 h-24 mb-6">
                 <div className="absolute inset-0 rounded-full border-4 border-emerald-500/20 animate-ping" />
                 <div className="absolute inset-2 rounded-full border-4 border-cyan-500/30 animate-ping" style={{ animationDelay: '200ms' }} />
@@ -202,21 +241,103 @@ export default function InstantCamera({ onClose }: InstantCameraProps) {
               {phase === 'analyzing' && (
                 <div className="flex items-center gap-2 text-slate-400">
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span className="text-sm">Identifying object & checking eBay</span>
+                  <span className="text-sm">Identifying object...</span>
                 </div>
               )}
             </div>
           </div>
         )}
 
+        {/* CONFIRM PHASE */}
+        {phase === 'confirm' && capturedImage && (
+          <div className="w-full h-full flex flex-col bg-slate-900">
+            {/* Photo preview */}
+            <div className="relative flex-shrink-0" style={{ maxHeight: '45%' }}>
+              <img src={capturedImage} alt="Captured" className="w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent to-transparent" />
+            </div>
+
+            {/* Confirm panel */}
+            <div className="flex-1 px-5 pb-6 pt-2 flex flex-col">
+              {!HAS_API_KEY && (
+                <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2 mb-4">
+                  <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                  <p className="text-xs text-amber-300">
+                    Demo mode — edit the name if it's wrong, then check prices.
+                  </p>
+                </div>
+              )}
+
+              <p className="text-sm text-slate-400 mb-1.5">What did the AI find?</p>
+
+              <div className="relative mb-4">
+                <Input
+                  value={confirmedQuery}
+                  onChange={(e) => setConfirmedQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && confirmAndSearch()}
+                  placeholder="Item name..."
+                  className="h-14 rounded-xl bg-slate-800 border-slate-600 text-white text-lg font-medium placeholder:text-slate-500 pr-10"
+                  autoFocus
+                />
+                {confirmedQuery !== objectName && (
+                  <button
+                    onClick={() => setConfirmedQuery(objectName)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                    title="Reset to AI guess"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex gap-3 mt-auto">
+                <Button
+                  onClick={retake}
+                  variant="outline"
+                  className="flex-1 h-14 rounded-xl border-slate-600 text-slate-300 hover:bg-slate-800 hover:text-white"
+                >
+                  <RotateCcw className="w-4 h-4 mr-2" />
+                  Retake
+                </Button>
+                <Button
+                  onClick={confirmAndSearch}
+                  disabled={!confirmedQuery.trim()}
+                  className="flex-[2] h-14 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white font-semibold text-base"
+                >
+                  <Search className="w-5 h-5 mr-2" />
+                  Check eBay Prices
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SEARCHING PHASE */}
+        {phase === 'searching' && capturedImage && (
+          <div className="w-full h-full relative">
+            <img src={capturedImage} alt="Captured" className="w-full h-full object-cover" />
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center">
+              <div className="relative w-24 h-24 mb-6">
+                <div className="absolute inset-0 rounded-full border-4 border-emerald-500/20 animate-ping" />
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <Loader2 className="w-10 h-10 text-emerald-400 animate-spin" />
+                </div>
+              </div>
+              <p className="text-xl font-bold text-white mb-2">Checking eBay prices...</p>
+              <p className="text-sm text-slate-400">&ldquo;{confirmedQuery}&rdquo;</p>
+            </div>
+          </div>
+        )}
+
+        {/* DONE PHASE */}
         {phase === 'done' && capturedImage && (
           <div className="w-full h-full relative">
             <img src={capturedImage} alt="Captured" className="w-full h-full object-cover" />
             <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center">
               <div className="bg-emerald-500/20 border border-emerald-500/40 rounded-2xl px-6 py-4 text-center">
                 <Camera className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
-                <p className="text-lg font-bold text-white">{objectName}</p>
-                <p className="text-sm text-emerald-300 mt-1">Found! Loading prices...</p>
+                <p className="text-lg font-bold text-white">{confirmedQuery}</p>
+                <p className="text-sm text-emerald-300 mt-1">Loading prices...</p>
               </div>
             </div>
           </div>
