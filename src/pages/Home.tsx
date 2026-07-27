@@ -2,7 +2,7 @@ import { useState, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import {
   Camera, Upload, Search, X, Loader2, ScanBarcode,
-  Layers, Zap, Keyboard, History, ShoppingBag, Bell
+  Layers, Zap, Keyboard, History, ShoppingBag, Bell, MapPin
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -96,8 +96,31 @@ export default function Home() {
         timestamp: Date.now(),
         results,
       };
-      setHistory(prev => [record, ...prev].slice(0, 100));
-      navigate('/results', { state: { record } });
+
+      // Try to attach geolocation silently
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const located: ScanRecord = {
+              ...record,
+              location: {
+                lat: pos.coords.latitude,
+                lng: pos.coords.longitude,
+              },
+            };
+            setHistory((prev) => [located, ...prev].slice(0, 100));
+            navigate('/results', { state: { record: located } });
+          },
+          () => {
+            setHistory((prev) => [record, ...prev].slice(0, 100));
+            navigate('/results', { state: { record } });
+          },
+          { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
+        );
+      } else {
+        setHistory(prev => [record, ...prev].slice(0, 100));
+        navigate('/results', { state: { record } });
+      }
     } finally {
       setLoading(false);
     }
@@ -265,7 +288,7 @@ export default function Home() {
           <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
 
           {/* Quick Links */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-4 gap-2">
             <button onClick={() => navigate('/history')} className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-800/30 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors text-sm">
               <History className="w-4 h-4" />
               History
@@ -277,6 +300,10 @@ export default function Home() {
             <button onClick={() => navigate('/alerts')} className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-800/30 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors text-sm">
               <Bell className="w-4 h-4" />
               Alerts
+            </button>
+            <button onClick={() => navigate('/map')} className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-800/30 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors text-sm">
+              <MapPin className="w-4 h-4" />
+              Map
             </button>
           </div>
         </div>

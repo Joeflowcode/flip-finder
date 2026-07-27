@@ -27,6 +27,11 @@ export interface ScanRecord {
   photoUrl?: string;
   timestamp: number;
   buyPrice?: number;
+  location?: {
+    lat: number;
+    lng: number;
+    name?: string;
+  };
   results: PriceAnalysis;
 }
 

@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import {
   ArrowLeft, TrendingUp, TrendingDown, DollarSign, Package, Calendar,
-  Calculator, Percent, BellPlus, BellRing
+  Calculator, Percent, BellPlus, BellRing, Share2, Check
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,6 +17,7 @@ export default function Results() {
   const [, setHistory] = useLocalStorage<ScanRecord[]>('flip-history', []);
   const [watched, setWatched] = useLocalStorage<WatchedItem[]>('flip-watched', []);
   const [buyPriceInput, setBuyPriceInput] = useState('');
+  const [shareCopied, setShareCopied] = useState(false);
 
   const isWatched = record ? watched.some(w => w.query === record.query) : false;
 
@@ -77,6 +78,33 @@ export default function Results() {
     setWatched(prev => [item, ...prev]);
   }, [isWatched, query, photoUrl, averagePrice, setWatched]);
 
+  const shareFlip = useCallback(async () => {
+    const lines = [
+      `📦 ${query}`,
+      `💰 Avg Sold: $${averagePrice}`,
+      `📈 Flip Range: $${estimatedFlipRange.low} – $${estimatedFlipRange.high}`,
+    ];
+    if (buyPrice != null && profit !== null) {
+      lines.push(`🛒 Buy Price: $${buyPrice}`);
+      lines.push(`📊 Est. Profit: ${profit >= 0 ? '+' : ''}$${profit} (${margin}%)`);
+    }
+    lines.push('');
+    lines.push('via Flip Finder 🎯');
+    const text = lines.join('\n');
+
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: query, text });
+      } else {
+        await navigator.clipboard.writeText(text);
+        setShareCopied(true);
+        setTimeout(() => setShareCopied(false), 2000);
+      }
+    } catch {
+      // Share cancelled or clipboard failed — ignore
+    }
+  }, [query, averagePrice, estimatedFlipRange, buyPrice, profit, margin]);
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-white">
       {/* Header */}
@@ -89,6 +117,15 @@ export default function Results() {
             <h1 className="text-lg font-semibold truncate">{query}</h1>
             <p className="text-xs text-slate-400">{count} sold listings found</p>
           </div>
+          <Button
+            onClick={shareFlip}
+            variant="ghost"
+            size="sm"
+            className="rounded-xl text-xs px-3 text-slate-400 hover:text-white hover:bg-slate-800"
+          >
+            {shareCopied ? <Check className="w-4 h-4 mr-1 text-emerald-400" /> : <Share2 className="w-4 h-4 mr-1" />}
+            {shareCopied ? 'Copied!' : 'Share'}
+          </Button>
           <Button
             onClick={watchItem}
             disabled={isWatched}

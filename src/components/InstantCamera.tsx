@@ -88,7 +88,29 @@ export default function InstantCamera({ onClose }: InstantCameraProps) {
         results: result.prices,
       };
 
-      setHistory(prev => [record, ...prev].slice(0, 100));
+      // Try to capture geolocation silently
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const located: ScanRecord = {
+              ...record,
+              location: {
+                lat: pos.coords.latitude,
+                lng: pos.coords.longitude,
+              },
+            };
+            setHistory((prev) => [located, ...prev].slice(0, 100));
+          },
+          () => {
+            // Silently fallback — save without location
+            setHistory((prev) => [record, ...prev].slice(0, 100));
+          },
+          { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
+        );
+      } else {
+        setHistory((prev) => [record, ...prev].slice(0, 100));
+      }
+
       setPhase('done');
 
       // Brief pause to show "done" state, then navigate
